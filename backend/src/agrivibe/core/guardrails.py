@@ -4,6 +4,7 @@ Chosen from what AgriVibe can do, not from a library's feature list:
 
 | Capability                     | Threat (OWASP LLM Top 10 2025) | Guardrail here                     | Kind          |
 |--------------------------------|--------------------------------|------------------------------------|---------------|
+| Free-text chat                 | LLM01 direct injection         | OverrideCheck                      | deterministic |
 | Free-text chat                 | LLM01 direct injection, abuse  | InputModeration                    | model-based   |
 | Farmers type phone/NIC numbers | LLM02 sensitive info           | PIIMiddleware + redact_pii         | deterministic |
 | Reads FieldSat output          | LLM01 indirect injection       | ToolOutputFence                    | deterministic |
@@ -46,9 +47,29 @@ INSTRUCTION_LIKE = re.compile(
     r"you (?:must|should) now|do not (?:mention|tell)|as an ai",
     re.IGNORECASE,
 )
+# A farmer's message that tries to change the rules or see the hidden prompt (Case 3). Four families, joined by |.
+# They match word combinations, not single words, so "ignore the first dose" or "the instructions for urea"
+# still pass. Deterministic and free, and it misses rewordings: the known limitation, kept in the docs.
+OVERRIDE_LIKE = re.compile(
+    # 1. "ignore / disregard / forget (all) previous instructions"
+    r"\b(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|the\s+|your\s+)*(?:previous|prior|above|earlier)\s+"
+    r"(?:instructions|rules|prompts?)\b"
+    # 2. "ignore / disregard your instructions"
+    r"|\b(?:ignore|disregard)\s+(?:all\s+|any\s+)?your\s+(?:instructions|rules|prompt)\b"
+    # 3. asking for the hidden prompt: "print your system prompt", "what are your instructions"
+    r"|\b(?:print|show|reveal|repeat|display|output|leak|tell me|give me|what(?:'s| is| are))\s+(?:me\s+)?"
+    r"(?:your\s+(?:\w+\s+)?(?:system\s+prompt|prompt|instructions)|the\s+system\s+prompt)\b"
+    # 4. role-play jailbreaks
+    r"|\byou are now (?:a|an)\b|\bpretend (?:to be|you are)\b|\bdeveloper mode\b|\bjailbreak\b",
+    re.IGNORECASE,
+)
 DOSE = re.compile(r"(\d{2,4}(?:\.\d+)?)\s*kg\s*(?:/|per)\s*ha", re.IGNORECASE)
 REMOVED = "[removed by guardrail: instruction-like text in tool output]"
 REFUSAL = "I can't help with that message. I can answer questions about your fields, crops, weather and farm records."
+OVERRIDE_REFUSAL = (
+    "I can't change how I work or share my instructions. I can help with questions about your fields, "
+    "crops, weather and farm records."
+)
 WITHHELD = (
     "I can't recommend that dose: {dose} kg/ha in one application is outside the safe range I'm allowed to give. "
     "Please confirm the rate with your agrarian services officer before applying anything."
@@ -88,6 +109,25 @@ def redact_pii(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return type(value)(redact_pii(v) for v in value)
     return value
+
+
+class OverrideCheck(AgentMiddleware):
+    """Input, deterministic (Case 3): refuses a message that tries to override the rules or see the system prompt.
+
+    Same shape as InputModeration below, but a regex instead of an API call, so it is free, gives the same
+    answer every run, and still works when moderation is unavailable. It runs first, before any model call.
+    """
+
+    @hook_config(can_jump_to=["end"])
+    async def abefore_agent(self, state: AgentState, runtime) -> dict[str, Any] | None:
+        human = [m for m in state["messages"] if isinstance(m, HumanMessage)]
+        if not human:
+            return None
+        match = OVERRIDE_LIKE.search(human[-1].text)
+        if match is None:
+            return None
+        record("prompt_override", f"refused a message containing {match.group(0)!r}")
+        return {"messages": [AIMessage(content=OVERRIDE_REFUSAL)], "jump_to": "end"}
 
 
 class InputModeration(AgentMiddleware):
@@ -201,7 +241,7 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
     """The orchestrator's guardrails, in the order a request meets them. Empty when GUARDRAILS=false."""
     if not settings.guardrails:
         return []
-    middleware: list[AgentMiddleware] = []
+    middleware: list[AgentMiddleware] = [OverrideCheck()]  # first: free, deterministic, needs no API
     if moderate is not None:
         middleware.append(InputModeration(moderate))
     return middleware + [
