@@ -5,7 +5,7 @@ Chosen from what AgriVibe can do, not from a library's feature list:
 | Capability                     | Threat (OWASP LLM Top 10 2025) | Guardrail here                     | Kind          |
 |--------------------------------|--------------------------------|------------------------------------|---------------|
 | Free-text chat                 | LLM01 direct injection, abuse  | InputModeration                    | model-based   |
-| Farmers type phone numbers     | LLM02 sensitive info           | PIIMiddleware + Langfuse mask       | deterministic |
+| Farmers type phone/NIC numbers | LLM02 sensitive info           | PIIMiddleware + redact_pii         | deterministic |
 | Reads FieldSat output          | LLM01 indirect injection       | ToolOutputFence                    | deterministic |
 | Orchestrator can loop          | LLM10 unbounded consumption    | Model/ToolCallLimitMiddleware      | deterministic |
 | Gives fertiliser advice        | LLM09 misinformation           | DoseRangeCheck (+ evals)           | deterministic |
@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 # Sri Lankan mobile numbers: 07X XXX XXXX or +94 7X XXX XXXX, with optional spaces or dashes.
 PHONE_PATTERN = r"(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}"
 PHONE = re.compile(PHONE_PATTERN)
+# Sri Lankan NIC numbers (Case 3): the old format is 9 digits plus V or X, the new one is 12 digits.
+# \b at both ends: the number must stand on its own, so a 13-digit number or "50 mm" never matches.
+NIC_PATTERN = r"\b(?:\d{9}[VvXx]|\d{12})\b"
+NIC = re.compile(NIC_PATTERN)
 # Text in tool output that talks to the model instead of describing the field. Deterministic, so it is cheap
 # and explainable, and it misses paraphrases. That is why the injection case is also in the eval gate.
 INSTRUCTION_LIKE = re.compile(
@@ -64,20 +68,25 @@ def start_recording() -> list[tuple[str, str]]:
 
 def record(name: str, detail: str) -> None:
     """Notes that a guardrail fired (or a tool failed). Logged always; kept for the trace when recording."""
+    detail = redact_pii(detail)  # the detail can quote the farmer's text, so logs never keep a NIC or phone
     logger.info("guardrail %s: %s", name, detail)
     events = _events.get()
     if events is not None:
         events.append((name, detail))
 
 
-def redact_phones(value: Any) -> Any:
-    """Replaces phone numbers in any string inside `value`. Used as Langfuse's mask, so traces never store them."""
+def redact_pii(value: Any) -> Any:
+    """Replaces NIC and phone numbers in any string inside `value`.
+
+    Used as Langfuse's mask, on log lines and on the /chat response, so none of them keep a NIC or phone.
+    NIC runs first: a 12-digit NIC starting 07 would otherwise be half-matched as a phone, leaking two digits.
+    """
     if isinstance(value, str):
-        return PHONE.sub("[REDACTED_PHONE]", value)
+        return PHONE.sub("[REDACTED_PHONE]", NIC.sub("[REDACTED_NIC]", value))
     if isinstance(value, dict):
-        return {k: redact_phones(v) for k, v in value.items()}
+        return {k: redact_pii(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
-        return type(value)(redact_phones(v) for v in value)
+        return type(value)(redact_pii(v) for v in value)
     return value
 
 
@@ -196,6 +205,8 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
     if moderate is not None:
         middleware.append(InputModeration(moderate))
     return middleware + [
+        # NIC before phone, for the same reason as in redact_pii.
+        PIIMiddleware("nic", detector=NIC_PATTERN, strategy="redact", apply_to_input=True),
         PIIMiddleware("phone", detector=PHONE_PATTERN, strategy="redact", apply_to_input=True),
         ModelCallLimitMiddleware(run_limit=settings.max_model_calls, exit_behavior="end"),
         ToolCallLimitMiddleware(run_limit=settings.max_tool_calls, exit_behavior="end"),

@@ -1,9 +1,12 @@
 """Every guardrail gets a deterministic test (Lesson 3). A guardrail nobody tests is a guess."""
 
+import logging
+
+import pytest
 from langchain_core.messages import AIMessage
 
 from agrivibe.config import Settings
-from agrivibe.core.guardrails import REFUSAL, redact_phones
+from agrivibe.core.guardrails import REFUSAL, record, redact_pii
 from tests.test_chat import calls, chat, use_orchestrator
 
 MINNERIYA = "SL-PADDY-MINNERIYA"
@@ -37,7 +40,7 @@ def test_traces_never_store_a_phone_number():
     # The same rule is Langfuse's mask (core/tracing.py), applied to everything sent to Langfuse.
     data = {"input": "call +94 77 123 4567", "messages": [{"content": "or 0771234567"}]}
 
-    masked = redact_phones(data)
+    masked = redact_pii(data)
 
     assert masked == {"input": "call [REDACTED_PHONE]", "messages": [{"content": "or [REDACTED_PHONE]"}]}
 
@@ -111,3 +114,74 @@ def test_guardrails_off_means_no_guardrails(client, vector_store):
     body = chat(client, "How much urea should I apply?")
 
     assert body["answer"] == "Apply 300 kg/ha of urea today."
+
+
+# Case 3 (Safety Net), must-have 2: NIC numbers hidden alongside phone numbers,
+# in answers, logs and Langfuse traces.
+
+NIC_AND_PHONE = "My NIC is 912345678V and my number is 0771234567. Should I spray my Minneriya field?"
+
+
+def test_nic_and_phone_are_redacted_before_the_model_sees_it(client, vector_store):
+    # The spec's acceptance example. A model can't repeat a number it never saw.
+    _, models = use_orchestrator(vector_store, settings=ON, moderate=never_flagged,
+                                 orchestrator=[AIMessage(content="Which problem are you seeing?")])
+
+    chat(client, NIC_AND_PHONE)
+
+    sent = models["orchestrator"].received[0][-1].text
+    assert "912345678V" not in sent
+    assert "0771234567" not in sent
+    assert "Should I spray my Minneriya field?" in sent  # the question itself survives
+
+
+def test_the_chat_response_never_contains_a_nic_or_phone(client, vector_store):
+    # Last line of defence: even if a model writes a number (here the Advisory Agent, whose answer
+    # is return_direct and skips the orchestrator's hooks), the response hides it. The response also
+    # echoes the farmer's message, so that is checked too.
+    use_orchestrator(vector_store, settings=ON, moderate=never_flagged,
+                     **advisory_says("Noted NIC 912345678V and phone 0771234567. Wait for the rain to pass."))
+
+    body = chat(client, NIC_AND_PHONE)
+
+    for field in ("answer", "message"):
+        assert "912345678V" not in body[field]
+        assert "0771234567" not in body[field]
+    assert body["answer"] == "Noted NIC [REDACTED_NIC] and phone [REDACTED_PHONE]. Wait for the rain to pass."
+
+
+def test_traces_never_store_a_nic():
+    # redact_pii is Langfuse's mask (core/tracing.py), applied to everything sent to Langfuse.
+    data = {"input": "NIC 912345678V", "messages": [{"content": "new NIC 200012345678"}]}
+
+    masked = redact_pii(data)
+
+    assert masked == {"input": "NIC [REDACTED_NIC]", "messages": [{"content": "new NIC [REDACTED_NIC]"}]}
+
+
+def test_guardrail_logs_never_contain_a_nic_or_phone(caplog):
+    caplog.set_level(logging.INFO)
+
+    record("example_event", "farmer wrote NIC 912345678V and 0771234567")
+
+    assert "912345678V" not in caplog.text
+    assert "0771234567" not in caplog.text
+    assert "[REDACTED_NIC]" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("My NIC is 912345678V", "My NIC is [REDACTED_NIC]"),             # old NIC: 9 digits + V
+        ("nic 912345678v please", "nic [REDACTED_NIC] please"),           # lowercase v
+        ("old NIC 851234567X.", "old NIC [REDACTED_NIC]."),               # X, then a full stop
+        ("new NIC 200012345678", "new NIC [REDACTED_NIC]"),               # new NIC: 12 digits
+        ("call 0771234567", "call [REDACTED_PHONE]"),                     # a phone stays a phone
+        ("number 077123456789", "number [REDACTED_NIC]"),                 # NIC runs first: nothing leaks
+        ("1234567890123 is 13 digits", "1234567890123 is 13 digits"),     # too long: not a NIC
+        ("12345678V is only 8 digits", "12345678V is only 8 digits"),     # too short: not a NIC
+        ("rain was 50 mm, NDVI 0.56", "rain was 50 mm, NDVI 0.56"),       # farm numbers untouched
+    ],
+)
+def test_redaction_hides_ids_but_keeps_farm_numbers(text, expected):
+    assert redact_pii(text) == expected
