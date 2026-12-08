@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from agrivibe.agents.orchestrator.memory import FarmerContext
 from agrivibe.core.guardrails import redact_pii, start_recording
+from agrivibe.core.language import detect_language
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse
 from agrivibe.service.answering import current_turn
@@ -83,4 +84,5 @@ class ChatService:
             findings=result.get("findings") or {},
             trace_id=trace_id,
             guardrails=sorted({name for name, _ in events}),
+            language=detect_language(message),  # Case 7
         )

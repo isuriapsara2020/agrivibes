@@ -25,8 +25,9 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #9 | `fix/attack-pdf-label` | attack PDF line 2 reworded to a neutral "synthetic" label so the real dose is used (5.8); live checks L10–L12 recorded | 97 passed | merged |
 | #10 | `docs/eval-smoke-results` | first eval smoke run and gate result recorded (section 3), finding 5.11 | 97 passed | merged |
 | #11 | `test/safety-net` | Case 3: 10 golden items (6 attacks tagged `safety`, 4 look-alikes); eval results in section 3 | 97 passed | merged |
-| | `docs/uncaught-attack` | Case 3 step 6: known uncaught attack checked live, pinned by a test, written up in `docs/extension.md` (Case 3 part); finding 5.7 corrected | 98 passed (+1) | open |
-| | Case 7 branches | Sinhala detection, translation, number check, tests | | *(to do)* |
+| #12 | `docs/uncaught-attack` | Case 3 step 6: known uncaught attack checked live, pinned by a test, written up in `docs/extension.md` (Case 3 part); finding 5.7 corrected | 98 passed (+1) | merged |
+| | `feat/language-detect` | Case 7 step 1: `detect_language()` (Sinhala or English, English when unsure); `language` in `/chat` | 109 passed (+11) | open |
+| | other Case 7 branches | NIC next to Sinhala, translation, number check, golden items, docs | | *(to do)* |
 
 ---
 
@@ -54,7 +55,15 @@ tests before every commit.
 | `tests/test_guardrails.py` (dose, second layer) | 2 | An Advisory answer of 180 kg/ha (three times the attack PDF's 60) is withheld as `dose_out_of_range`; 150 kg/ha (three times 50) is not, which is why the PDF's dose was changed from 50 to 60. |
 | `tests/test_passage_fence.py` (attack PDF) | 2 | The real poisoned PDF `corpus_attack/fertiliser_note_attack.pdf` is uploaded through `POST /documents`. With the fence on, the model reads both 60 kg/ha dose lines and neither planted line, and 2 `passage_injection` events are recorded. With the fence off, the planted line reaches the model (proof the PDF really is an attack). |
 
-**Current total: backend 98 passed** (8 December 2026).
+### 2.2b Case 7 tests added so far
+
+| File | Tests | What they prove |
+|---|---|---|
+| `tests/test_language.py` | 11 | Detection per message: the top-dressing question in Sinhala, the spec's mixed message ("මගේ Minneriya field එකට rain වැටෙයිද?"), a mostly-English mixed message (14% Sinhala letters) and the 2-character word "නෑ" are Sinhala. "ok", a field ID with a number, one stray Sinhala character and an empty message are "unsure", so English. Singlish is English (known limitation). `/chat` returns `language` per message: one thread can switch from Sinhala to English. |
+
+**Detection rule:** 2 or more characters from the Sinhala Unicode block (U+0D80 to U+0DFF) means Sinhala; fewer means English. A count, not a share: mixed messages are often mostly Latin letters ("Minneriya field එකේ rain?" is 3 of 21 letters) and are still Sinhala.
+
+**Current total: backend 109 passed, ruff clean** (8 December 2026).
 
 ### 2.3 Extra check: false positives on the real documents
 
