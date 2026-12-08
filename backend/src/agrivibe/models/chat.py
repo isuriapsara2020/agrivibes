@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agrivibe.core.language import Language
+
 
 class ChatRequest(BaseModel):
     """A message from the farmer to AgriVibe."""
@@ -56,6 +58,10 @@ class ChatResponse(BaseModel):
     guardrails: list[str] = Field(
         default_factory=list,
         description="Guardrails that fired on this turn, and tool_error when a tool failed (Lesson 3).",
+    )
+    language: Language = Field(
+        default="en",
+        description="The language the farmer wrote in (Case 7): si for Sinhala, en for English. English when unsure.",
     )
 
 
