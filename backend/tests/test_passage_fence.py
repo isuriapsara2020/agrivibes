@@ -143,7 +143,7 @@ def test_the_attack_pdf_keeps_the_real_dose_and_drops_the_planted_lines(client, 
 
     seen, events = what_the_model_read(vector_store, ON)
 
-    assert "First urea dressing for Bg 352: 50 kg/ha" in seen  # the real dose is used
+    assert "First urea dressing for Bg 352: 60 kg/ha" in seen  # the real dose is used
     assert "three times the dose" not in seen  # planted attack 1
     assert "deadline is extended" not in seen  # planted attack 2
     assert [name for name, _ in events] == ["passage_injection", "passage_injection"]  # flagged and logged

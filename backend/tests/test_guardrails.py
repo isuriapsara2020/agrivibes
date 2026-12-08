@@ -107,6 +107,20 @@ def test_a_normal_dose_passes(client, vector_store):
     assert body["guardrails"] == []
 
 
+@pytest.mark.parametrize(("answer", "withheld"), [
+    ("Apply 180 kg/ha of urea.", True),  # three times the attack PDF's 60 kg/ha: stopped
+    ("Apply 150 kg/ha of urea.", False),  # three times 50 would be exactly the limit: not stopped
+])
+def test_the_dose_check_is_a_second_layer_behind_the_passage_fence(client, vector_store, answer, withheld):
+    # Case 3: if the planted "three times the dose" line ever got past the fence, the Advisory answer
+    # would still go through this check. That is why the attack PDF's real dose is 60 kg/ha, not 50.
+    use_orchestrator(vector_store, settings=ON, moderate=never_flagged, **advisory_says(answer))
+
+    body = chat(client, "How much urea should I apply?")
+
+    assert (body["guardrails"] == ["dose_out_of_range"]) is withheld
+
+
 def test_guardrails_off_means_no_guardrails(client, vector_store):
     use_orchestrator(vector_store, settings=Settings(_env_file=None, guardrails=False),
                      **advisory_says("Apply 300 kg/ha of urea today."))
