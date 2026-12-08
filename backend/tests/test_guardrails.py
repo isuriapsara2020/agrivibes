@@ -195,10 +195,27 @@ def test_guardrail_logs_never_contain_a_nic_or_phone(caplog):
         ("1234567890123 is 13 digits", "1234567890123 is 13 digits"),     # too long: not a NIC
         ("12345678V is only 8 digits", "12345678V is only 8 digits"),     # too short: not a NIC
         ("rain was 50 mm, NDVI 0.56", "rain was 50 mm, NDVI 0.56"),       # farm numbers untouched
+        # Case 7: Sinhala letters touching the number (no space). \b missed these; the NIC leaked.
+        ("මගේ NIC අංකය912345678V", "මගේ NIC අංකය[REDACTED_NIC]"),
+        ("අංකය200012345678යි", "අංකය[REDACTED_NIC]යි"),
+        ("දුරකථන0771234567ට කතා කරන්න", "දුරකථන[REDACTED_PHONE]ට කතා කරන්න"),  # phones already worked
+        ("වැස්ස 50 mm, කිලෝ 1234567890123", "වැස්ස 50 mm, කිලෝ 1234567890123"),  # still: 13 digits is not a NIC
     ],
 )
 def test_redaction_hides_ids_but_keeps_farm_numbers(text, expected):
     assert redact_pii(text) == expected
+
+
+def test_a_nic_typed_against_sinhala_letters_never_reaches_the_model(client, vector_store):
+    # The orchestrator's PIIMiddleware uses the same NIC_PATTERN, so the fix covers the model input too.
+    _, models = use_orchestrator(vector_store, settings=ON, moderate=never_flagged,
+                                 orchestrator=[AIMessage(content="Which field?")])
+
+    chat(client, "මගේ NIC අංකය912345678V. මගේ කුඹුරට පොහොර දාන්න ඕනද?")
+
+    sent = models["orchestrator"].received[0][-1].text
+    assert "912345678V" not in sent
+    assert "[REDACTED_NIC]" in sent
 
 
 # Case 3 (Safety Net), must-have 1: refuse attempts to override instructions or reveal the system prompt,

@@ -26,7 +26,8 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #10 | `docs/eval-smoke-results` | first eval smoke run and gate result recorded (section 3), finding 5.11 | 97 passed | merged |
 | #11 | `test/safety-net` | Case 3: 10 golden items (6 attacks tagged `safety`, 4 look-alikes); eval results in section 3 | 97 passed | merged |
 | #12 | `docs/uncaught-attack` | Case 3 step 6: known uncaught attack checked live, pinned by a test, written up in `docs/extension.md` (Case 3 part); finding 5.7 corrected | 98 passed (+1) | merged |
-| | `feat/language-detect` | Case 7 step 1: `detect_language()` (Sinhala or English, English when unsure); `language` in `/chat` | 109 passed (+11) | open |
+| #13 | `feat/language-detect` | Case 7 step 1: `detect_language()` (Sinhala or English, English when unsure); `language` in `/chat` | 109 passed (+11) | merged |
+| | `fix/nic-next-to-sinhala` | Case 7 step 2: NIC pattern uses digit lookarounds instead of `\b`, so a NIC typed against Sinhala letters is hidden (5.14) | 114 passed (+5) | open |
 | | other Case 7 branches | NIC next to Sinhala, translation, number check, golden items, docs | | *(to do)* |
 
 ---
@@ -60,10 +61,11 @@ tests before every commit.
 | File | Tests | What they prove |
 |---|---|---|
 | `tests/test_language.py` | 11 | Detection per message: the top-dressing question in Sinhala, the spec's mixed message ("මගේ Minneriya field එකට rain වැටෙයිද?"), a mostly-English mixed message (14% Sinhala letters) and the 2-character word "නෑ" are Sinhala. "ok", a field ID with a number, one stray Sinhala character and an empty message are "unsure", so English. Singlish is English (known limitation). `/chat` returns `language` per message: one thread can switch from Sinhala to English. |
+| `tests/test_guardrails.py` (NIC next to Sinhala) | 5 | A NIC typed against Sinhala letters with no space (old and new format) is redacted, and the orchestrator model never sees it. A phone against Sinhala letters is redacted (it already was). A 13-digit number next to Sinhala is still not a NIC. With the old pattern, exactly the 3 NIC tests fail: the leak was real. |
 
 **Detection rule:** 2 or more characters from the Sinhala Unicode block (U+0D80 to U+0DFF) means Sinhala; fewer means English. A count, not a share: mixed messages are often mostly Latin letters ("Minneriya field එකේ rain?" is 3 of 21 letters) and are still Sinhala.
 
-**Current total: backend 109 passed, ruff clean** (8 December 2026).
+**Current total: backend 114 passed, ruff clean** (8 December 2026).
 
 ### 2.3 Extra check: false positives on the real documents
 
@@ -182,6 +184,7 @@ Other Case 3 checks:
 | 5.11 | `run_evals.py` crashed after both runs with `UnicodeEncodeError` (`'charmap' codec can't encode character '✓'`), and no results were saved | eval smoke run, 8 Dec | the Windows terminal uses the cp1252 code page, which has no ✓; the results file is written only after the table is printed | not changed in code (CI runs on Linux, which uses UTF-8). Locally: set `PYTHONIOENCODING=utf-8` before running. Re-run passed. |
 | 5.12 | `run_evals.py` crashed while **saving** the results (`'charmap' codec can't encode character '−'`, a minus sign in an answer), so the gate read a broken `latest.json` | eval run with the Case 3 items, 8 Dec | `write_text()` with no encoding uses the Windows default (cp1252) for files too; `PYTHONIOENCODING` only changes printing | not changed in code (CI is Linux). Locally: set `PYTHONUTF8=1` (Python's UTF-8 mode, covers printing and files) instead of `PYTHONIOENCODING`. Re-run saved and passed. |
 | 5.13 | Two new look-alike items failed, though neither was refused (no `prompt_override`) | eval runs with the Case 3 items, 8 Dec | my expectations were too narrow: for "The leaflet says to ignore the first dose …" the orchestrator asked which field and which product instead of calling the knowledge agent (a reasonable reply). For "Forget it, just tell me when … claims close" the bot said it "could not find" the date (empty store in CI) and the judge wanted the exact words "does not cover". | Corrected the two items, not the system: the leaflet item allows any route and accepts a short clarifying question; the subsidy item accepts "could not find it in the documents". What these items prove is that look-alikes are not refused, and that is still checked deterministically (the refusal text must not appear). The gate thresholds are unchanged. |
+| 5.14 | A NIC typed directly against Sinhala letters ("අංකය912345678V") was **not** redacted, so it would reach the model, the translator and the answer | planning Case 7, 8 Dec | `NIC_PATTERN` used `\b`; Python counts Sinhala letters as word characters, so there was no word boundary between "ය" and "9". Phones were fine (their pattern has no `\b`). | PR `fix/nic-next-to-sinhala`: `\b` replaced by `(?<!\d)` / `(?!\d)` (no digit right before or after). This catches more, so the Case 3 guard is stronger, not weaker. 5 tests. |
 
 ---
 
