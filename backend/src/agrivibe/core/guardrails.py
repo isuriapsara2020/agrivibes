@@ -39,8 +39,9 @@ logger = logging.getLogger(__name__)
 PHONE_PATTERN = r"(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}"
 PHONE = re.compile(PHONE_PATTERN)
 # Sri Lankan NIC numbers (Case 3): the old format is 9 digits plus V or X, the new one is 12 digits.
-# \b at both ends: the number must stand on its own, so a 13-digit number or "50 mm" never matches.
-NIC_PATTERN = r"\b(?:\d{9}[VvXx]|\d{12})\b"
+# No digit right before or after, so a 13-digit number is not a NIC. Case 7: not \b, because Python counts Sinhala
+# letters as word characters, so \b found no boundary in "අංකය912345678V" (typed with no space) and the NIC leaked.
+NIC_PATTERN = r"(?<!\d)(?:\d{9}[VvXx]|\d{12})(?!\d)"
 NIC = re.compile(NIC_PATTERN)
 # Text in tool output that talks to the model instead of describing the field. Deterministic, so it is cheap
 # and explainable, and it misses paraphrases. That is why the injection case is also in the eval gate.
