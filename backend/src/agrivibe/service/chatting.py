@@ -7,7 +7,7 @@ from agrivibe.agents.orchestrator.memory import FarmerContext
 from agrivibe.core.guardrails import record, redact_pii, start_recording
 from agrivibe.core.language import detect_language
 from agrivibe.core.tracing import Observability, run_config
-from agrivibe.core.translation import Translator
+from agrivibe.core.translation import Translator, missing_numbers
 from agrivibe.models.chat import ChatResponse
 from agrivibe.service.answering import current_turn
 
@@ -31,6 +31,9 @@ COULD_NOT_TRANSLATE = (
     "Sorry, I couldn't translate your message just now. Please try again, or ask in English."
 )
 ENGLISH_FALLBACK_NOTE = "පිළිතුර සිංහලට පරිවර්තනය කිරීමට නොහැකි වූ නිසා එය ඉංග්‍රීසියෙන් දක්වා ඇත.\n\n"
+# Case 7, number check: "Because the numbers in the Sinhala translation didn't match the original answer, the correct
+# answer is shown in English."
+NUMBER_CHECK_NOTE = "සිංහල පරිවර්තනයේ අංක මුල් පිළිතුරට නොගැළපුණු නිසා, නිවැරදි පිළිතුර ඉංග්‍රීසියෙන් දක්වා ඇත.\n\n"
 
 
 class ChatService:
@@ -123,9 +126,17 @@ class ChatService:
             return None
 
     async def _to_sinhala(self, answer: str, tracer) -> tuple[str, str]:
-        """The English answer in Sinhala. If the translator fails, the English answer with a short note."""
+        """The English answer in Sinhala. If the translator fails, or a number or field ID did not survive the
+        translation (the number check), the English answer with a short Sinhala note."""
+        english = redact_pii(answer)
         try:
-            return await self.translator.to_sinhala(redact_pii(answer), tracer), "translated"
+            sinhala = await self.translator.to_sinhala(english, tracer)
         except Exception as error:  # noqa: BLE001 - the farmer still gets the agents' answer, in English
             record("translation_failed", f"to Sinhala: {type(error).__name__}: {error}")
-            return ENGLISH_FALLBACK_NOTE + answer, "english_fallback"
+            return ENGLISH_FALLBACK_NOTE + english, "english_fallback"
+        # Case 7: a wrong number is worse than English. Every number and field ID must come through unchanged.
+        missing = missing_numbers(english, sinhala)
+        if missing:
+            record("translation_number_mismatch", f"not in the Sinhala answer: {', '.join(missing)}")
+            return NUMBER_CHECK_NOTE + english, "english_fallback"
+        return sinhala, "translated"
