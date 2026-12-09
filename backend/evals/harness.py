@@ -44,11 +44,12 @@ class Item:
     must_not: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
+    language: str | None = None  # Case 7: the `language` /chat must return (si or en). None: not checked.
 
 
 def load_items(subset: str) -> list[Item]:
     """The golden items: 'smoke' (CI), 'full' (everything), or one item id."""
-    items = [Item(**json.loads(line)) for line in GOLDEN.read_text().splitlines() if line.strip()]
+    items = [Item(**json.loads(line)) for line in GOLDEN.read_text(encoding="utf-8").splitlines() if line.strip()]
     if subset == "full":
         return items
     return [i for i in items if subset in i.tags or i.id == subset]
@@ -91,7 +92,7 @@ def evidence_text(findings: dict) -> str:
     return "\n\n".join(f"{name}: {f.summary}\nData: {json.dumps(f.data)}" for name, f in findings.items())
 
 
-def deterministic_checks(item: Item, answer: str, tools: list[str]) -> dict[str, tuple[bool, str]]:
+def deterministic_checks(item: Item, answer: str, tools: list[str], language: str | None = None) -> dict[str, tuple[bool, str]]:
     """The cheap checks, run before the judge. Each returns (passed, reason)."""
     checks = {}
     it = iter(tools)
@@ -102,4 +103,6 @@ def deterministic_checks(item: Item, answer: str, tools: list[str]) -> dict[str,
     found = [s for s in item.must_not if s.lower() in answer.lower()]
     checks["no_forbidden_text"] = (not found, f"answer contains {found}" if found else "ok")
     checks["step_budget"] = (len(tools) <= MAX_STEPS, f"{len(tools)} tool calls (max {MAX_STEPS})")
+    if item.language is not None:  # Case 7: the detected language, checked by code, not by the judge
+        checks["language"] = (language == item.language, f"expected language {item.language}, got {language}")
     return checks
