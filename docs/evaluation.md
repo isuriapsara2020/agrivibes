@@ -34,7 +34,8 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #18 | `test/language-layer` | Case 7 step 5: 9 golden items, a `language` check in the eval harness, UTF-8 reads and writes in `evals/`, detection threshold 2 -> 1 (5.18), citation IDs split on `;` too (5.19) | 148 passed (+5) | merged |
 | #19 | `docs/language-layer` | Case 7 step 6: `docs/extension.md` Case 7 part (problem, design, plug-in point, alternatives, trade-offs, known limitation) and two outdated Case 3 points (NIC lookarounds 5.14, dose check on the orchestrator 5.17); README "Extensions" section (both cases, new settings, glossary, attack PDF, evals on Windows); live checks L13-L16 through `/chat` with Langfuse traces and 15 screenshots; finding 5.21 | 148 passed (docs only) | merged |
 | #20 | `fix/env-example-langfuse` | Before deployment: the root `.env.example` (the template `compose.yaml`'s `.env` is copied from) lists the Langfuse key names (empty values) and `LANGFUSE_BASE_URL`, plus a commented `TRANSLATION_MODEL`. Without them a server `.env` copied from the template would send no traces. No real keys: those go only in `.env`, which git ignores. | 148 passed (template only) | merged |
-| | `docs/architecture` | Part D: `docs/architecture.md` with two Mermaid diagrams (services and where they run; one `/chat` turn with the Case 3 guards in red and the Case 7 layer in blue), linked from the README | 148 passed (docs only) | open |
+| #21 | `docs/architecture` | Part D: `docs/architecture.md` with two Mermaid diagrams (services and where they run; one `/chat` turn with the Case 3 guards in red and the Case 7 layer in blue), linked from the README | 148 passed (docs only) | merged |
+| | `docs/pre-deploy-checks` | Pre-deployment record: all three suites run after both cases (2.4), FieldSat checked on live data with Copernicus credentials (4.2), findings 5.22 (Actions never ran on the fork) and 5.23 (Langfuse names missing from the root `.env.example`, fixed in #20), deployed failure scenarios replanned | 148 / 45 / 55 passed (docs only) | open |
 
 ---
 
@@ -155,6 +156,16 @@ Each item has `"language"`, which the harness checks by code against `/chat`'s `
 
 The spec's fourth acceptance example (a fake translator that changes "20 mm") needs a fake, so it is a pytest (`tests/test_number_check.py`), not a golden item. The two top-dressing items need the PDFs in Pinecone, so they are tagged `knowledge` and run locally (results above); CI skips them.
 
+### 2.4 All suites before deployment (9 December 2026)
+
+Run on `main` after both cases were merged (PR #19), each with `uv run pytest` in its own folder:
+
+| Suite | Baseline (2.1) | Now | Change |
+|---|---|---|---|
+| backend | 52 passed | **148 passed** | +96: Case 3 and Case 7 tests (2.2, 2.2b) |
+| fieldsat | 55 passed | **55 passed** | not changed by either case |
+| frontend | 45 passed | **45 passed** | not changed by either case (new `/chat` fields are ignored by its Pydantic models) |
+
 ---
 
 ## 4. Manual scenarios
@@ -220,6 +231,35 @@ does not show `language` and `translation`):
 | L16 | Langfuse: the field ID `SL-PADDY-MINNERIYA` passes through `translate_to_english` unchanged. | ![L16 translate in](evidence/L16-langfuse-translate-in.png) |
 | L16 | Langfuse: `ask_advisory_agent` writes the English recommendation, then `translate_to_sinhala` turns it into Sinhala with the same numbers and citations. | ![L16 translate out](evidence/L16-langfuse-translate-out.png) |
 
+### 4.2 Pre-deployment check: FieldSat on live data (9 December 2026)
+
+The deployed system must use **live** FieldSat data, and until now FieldSat had only run with `--demo`. Copernicus
+OAuth credentials were created (Copernicus Data Space, Sentinel Hub dashboard → OAuth clients) and put in
+`fieldsat/.env` (git-ignored, `fieldsat/.gitignore` line 27). FieldSat was started without `--demo`
+(`uv run fieldsat --transport http --port 8001`), and a small script called its three tools over MCP the way the
+backend does, with no backend and no model (so **no OpenAI cost**: FieldSat only calls Copernicus and Open-Meteo,
+both free).
+
+| Tool | Demo mode (before) | Live (9 Dec) | Shows |
+|---|---|---|---|
+| `list_fields` | 9 fields, incl. the test fields `SL-PADDY-SAT-FAIL`, `-WEATHER-FAIL`, `-SLOW`, `-POOR`, `-INJECT` | 4 real fields: Minneriya, Sammanthurai, Kala Wewa, Pedro (tea) | live mode, not demo |
+| `get_weather_context` (Minneriya) | 112 mm / 7 days, 38 mm / 48 h, 46 mm forecast | **148.2 mm** / 7 days (7 rainy days), **24.8 mm** / 48 h, **0.7 mm** forecast, humidity 93.6%; heavy rain recent yes, expected no | Open-Meteo works |
+| `get_satellite_analysis` (Minneriya, 30 days) | fixed demo values | NDVI **0.63 → 0.50 (−19.9%, significant decline)**, uneven, 17 observations, **67% cloud**, `data_quality: "poor"` | the Copernicus credentials work |
+
+What this means for the deployed scenarios:
+
+- Live answers differ from the local demo runs (e.g. the decision question now hears "heavy rain recent, none
+  expected" instead of "46 mm forecast"). So the expected behaviour of the deployed scenarios is written as
+  **behaviour** ("rain figures match FieldSat's data", "cautious because satellite quality is poor"), not as the
+  demo numbers.
+- `data_quality: "poor"` comes from monsoon cloud cover in December, not from a fault. One deployed field-state
+  scenario checks that the Farm Context agent then calls the satellite evidence weak and stays cautious.
+- The demo test fields don't exist on live FieldSat, so the **two deployed failure scenarios** use the spec's own
+  examples instead: the FieldSat container stopped (`docker compose stop fieldsat`), and an unregistered field.
+
+The first satellite call in the script failed with a validation error because the script left out the required
+`comparison_days` argument (a mistake in the check script, not in FieldSat); with `comparison_days: 30` it worked.
+
 ---
 
 ## 5. Failures found and what changed
@@ -247,6 +287,8 @@ does not show `language` and `translation`):
 | 5.19 | The number check would have rejected a correct translation: `[a; b]` (semicolons, as the agents wrote citations) against `[a, b]` reported `a;` as missing | reading eval answers, 9 Dec | citation groups were split on commas and spaces only | split on `;` too; 1 test. No real answer had fallen back yet (the translator kept separate brackets). |
 | 5.20 | Singlish ("SL-PADDY-MINNERIYA wahinawada?") was detected `en` and not translated, as the spec says, but the English agents understood it and replied in **Sinhala script**, so no number check ran on that answer | Case 7 smoke evals, 9 Dec | the agents' model reads Singlish; nothing tells it which language to answer in | user's decision: keep the realistic Singlish item; its rubric now judges content in any language, while the code check proves `language: en` (no translation). Recorded as limitation 6.6. |
 | 5.21 | A normal Sinhala top-dressing question (L13) recorded `passage_injection` (4 events in Langfuse), although nothing in it is an attack | live check L13, 9 Dec | most likely the Case 3 attack chunk `fertiliser-note-attack-0bab6c-0` is still in Pinecone and is retrieved for any fertiliser question (in L11 it came back in 3 of 4 searches): 2 planted lines × 2 searches = 4 events. The fence removed the lines; the answer cites only the real documents. L10 (a clean question) recorded none. | nothing: the fence worked as designed. Another reason to delete the attack chunk after the demo video. |
+| 5.22 | **GitHub Actions had never run on the fork**: the 4 workflows existed, but the Actions API showed 0 runs, although 19 PRs changed `backend/` | pre-deployment spec review, 9 Dec | GitHub disables workflows on a new fork until the owner enables them, so no PR got lint, tests or the eval gate from CI (the pre-commit hook and the local smoke + gate runs in section 3 were the only checks) | Actions enabled and the `OPENAI_API_KEY` secret added (a repository secret, not a file: never committed, shown as `***` in logs). The first CI run comes with the next PR that changes `backend/`; its result goes in section 7 |
+| 5.23 | The root `.env.example` (the template the server `.env` is copied from, read by `compose.yaml`) listed no Langfuse keys | pre-deployment spec review, 9 Dec | the starter's root template only had OpenAI, Pinecone and Copernicus; `backend/.env.example` had the Langfuse names commented out | PR #20: `LANGFUSE_PUBLIC_KEY=`, `LANGFUSE_SECRET_KEY=` (empty) and `LANGFUSE_BASE_URL` added, so a deployed `.env` made from the template sends traces |
 
 ---
 
@@ -276,5 +318,6 @@ does not show `language` and `translation`):
 - [ ] CI result for each PR (check the Actions tab)
 - [x] Case 7 tests and golden items (sections 2.2b, 3, 3.2)
 - [x] Case 7 live checks with Langfuse traces on the local system: L13-L16, screenshots in section 4.1
-- [ ] All ≥12 manual scenarios repeated on the deployed EC2 system with Langfuse links (≥3 baseline, ≥2 failures,
-      e.g. `SL-PADDY-SAT-FAIL`, `SL-PADDY-WEATHER-FAIL`)
+- [x] Pre-deployment: all three suites (2.4), FieldSat on live data (4.2), Actions enabled (5.22), `.env.example` (5.23)
+- [ ] All ≥12 manual scenarios repeated on the deployed EC2 system with Langfuse links (≥3 baseline, ≥2 failures:
+      FieldSat container stopped and an unregistered field, since the demo test fields don't exist on live FieldSat, 4.2)
