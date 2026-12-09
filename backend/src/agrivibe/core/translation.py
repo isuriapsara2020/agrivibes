@@ -5,6 +5,7 @@ with an editable glossary (glossary_si.json) so farm terms are always translated
 """
 
 import json
+import re
 from pathlib import Path
 
 from langchain.chat_models import init_chat_model
@@ -80,6 +81,33 @@ class Translator:
         config = {"run_name": name, "callbacks": [tracer] if tracer is not None else []}
         reply = await self.model.ainvoke([SystemMessage(prompt), HumanMessage(f"<text>\n{text}\n</text>")], config)
         return reply.text.strip()
+
+
+# Case 7, must-have 4: the number check. A number is digits with optional decimals or thousands commas (20, 15.2,
+# 1,500); a field ID is SL- and capital words (SL-PADDY-MINNERIYA). Neither has \b, so Sinhala letters touching
+# them don't hide them (the lesson of finding 5.14).
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+FIELD_ID = re.compile(r"SL-[A-Z]+(?:-[A-Z]+)*")
+# Citations too: a live translation turned [paddy-cultivation-guide-a377ad-2] into a377adad-2, a document that doesn't
+# exist, and the numbers alone didn't notice (finding 5.16). So every ID inside [...] must also come through exactly.
+CITATION = re.compile(r"\[([^\]]+)\]")
+
+
+def numbers_and_ids(text: str) -> set[str]:
+    """Every number, field ID and cited passage ID in a text. Commas in numbers are dropped, so 1,500 and 1500
+    count as the same number; a citation group "[a, b]" gives the two IDs a and b."""
+    numbers = {n.replace(",", "") for n in NUMBER.findall(text)}
+    cited = {passage for group in CITATION.findall(text) for passage in re.split(r"[,\s]+", group) if passage}
+    return numbers | set(FIELD_ID.findall(text)) | cited
+
+
+def missing_numbers(english: str, translated: str) -> list[str]:
+    """The numbers, field IDs and citations of the English answer that the translation lost or changed, sorted.
+
+    Whole numbers are compared, not pieces of text: "2" is not found just because "2026" contains a 2.
+    Numbers written as words ("two weeks") are not checked (a known limitation, docs/extension.md).
+    """
+    return sorted(numbers_and_ids(english) - numbers_and_ids(translated))
 
 
 def create_translator(settings: Settings) -> Translator | None:
