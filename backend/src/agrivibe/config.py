@@ -58,5 +58,10 @@ class Settings(BaseSettings):
     max_model_calls: int = 12
     max_tool_calls: int = 10
 
+    # Case 7 (Language Layer): Sinhala questions are translated to English for the agents and the answer back.
+    # LANGUAGE_LAYER=false switches it off (the before/after demo). The glossary is src/agrivibe/glossary_si.json.
+    language_layer: bool = True
+    translation_model: str = "openai:gpt-5.6-luna"
+
     # Lesson 3: the LLM-as-judge used by evals/ and post-deployment evaluation. Pin it; change it on purpose.
     judge_model: str = "openai:gpt-5.6-luna"

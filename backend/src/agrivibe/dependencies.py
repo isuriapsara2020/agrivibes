@@ -34,6 +34,7 @@ from agrivibe.core.llm import create_chat_model
 from agrivibe.core.mcp import FieldSat
 from agrivibe.core.reranker import Reranker
 from agrivibe.core.tracing import Observability, create_observability, create_tracer, prompt_tracing
+from agrivibe.core.translation import create_translator
 from agrivibe.db.vectorstore import create_vector_store
 from agrivibe.service.answering import AnswerService
 from agrivibe.service.chatting import ChatService
@@ -147,7 +148,9 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
         ), *prompt_tracing(settings, "agrivibe-orchestrator", fieldsat.prompt(ORCHESTRATOR_PROMPT))],
     )
     tags = [f"guardrails:{'on' if settings.guardrails else 'off'}"]
-    return ChatService(orchestrator, observability=get_observability(), tags=tags)
+    tags.append(f"language_layer:{'on' if settings.language_layer else 'off'}")
+    # Case 7: the translator sits around the orchestrator; the agents are unchanged.
+    return ChatService(orchestrator, observability=get_observability(), tags=tags, translator=create_translator(settings))
 
 
 def get_chat_service(request: Request) -> ChatService:

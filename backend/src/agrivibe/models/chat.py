@@ -1,6 +1,6 @@
 """Bodies for POST /chat."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -62,6 +62,14 @@ class ChatResponse(BaseModel):
     language: Language = Field(
         default="en",
         description="The language the farmer wrote in (Case 7): si for Sinhala, en for English. English when unsure.",
+    )
+    translation: Literal["none", "translated", "english_fallback", "failed"] = Field(
+        default="none",
+        description=(
+            "Case 7. none: English, no translation. translated: the question went to the agents in English and the "
+            "answer came back in Sinhala. english_fallback: the answer is in English with a short Sinhala note. "
+            "failed: the question could not be translated, so no agent ran."
+        ),
     )
 
 
