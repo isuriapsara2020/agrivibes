@@ -27,6 +27,7 @@ from agrivibe.core.guardrails import (
     specialist_guardrails,
 )
 from agrivibe.core.llm import create_chat_model
+from agrivibe.core.translation import create_translator
 from agrivibe.service.chatting import ChatService
 from tests.fakes import FakeVectorStore, load_fake_fieldsat
 
@@ -77,7 +78,7 @@ async def build_service(settings: Settings, use_pinecone: bool) -> ChatService:
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
     )
-    return ChatService(orchestrator)
+    return ChatService(orchestrator, translator=create_translator(settings))  # Case 7, as in the app
 
 
 def pinecone_available(settings: Settings) -> bool:

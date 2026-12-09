@@ -1,0 +1,12 @@
+{
+  "paddy": {"sinhala": "වී", "farmers_also_say": []},
+  "paddy field": {"sinhala": "කුඹුර", "farmers_also_say": []},
+  "fertiliser": {"sinhala": "පොහොර", "farmers_also_say": []},
+  "urea": {"sinhala": "යූරියා", "farmers_also_say": []},
+  "top dressing": {"sinhala": "මතුපිට පොහොර යෙදීම", "farmers_also_say": ["පොහොර ඉහිනවා"]},
+  "rainfall": {"sinhala": "වර්ෂාපතනය", "farmers_also_say": ["වැස්ස"]},
+  "sowing": {"sinhala": "වැපිරීම", "farmers_also_say": []},
+  "Maha season": {"sinhala": "මහ කන්නය", "farmers_also_say": []},
+  "fertiliser subsidy": {"sinhala": "පොහොර සහනාධාරය", "farmers_also_say": []},
+  "Agrarian Services Centre": {"sinhala": "ගොවිජන සේවා මධ්‍යස්ථානය", "farmers_also_say": []}
+}

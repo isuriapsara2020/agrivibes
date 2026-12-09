@@ -32,11 +32,11 @@ def calls(*tool_calls):
     )
 
 
-def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
+def use_orchestrator(vector_store, settings=None, moderate=None, translator=None, **replies):
     """Builds the real agents, each with a scripted model, and puts them behind POST /chat.
 
     Pass `settings` to add the guardrails those settings ask for (Lesson 3), and `moderate`
-    to stand in for the moderation model.
+    to stand in for the moderation model, and `translator` for Case 7's Language Layer.
 
     Returns the orchestrator and the scripted models by name, so a test can read what
     each model was sent.
@@ -57,7 +57,7 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate) if settings else [],
     )
-    service = ChatService(agent)
+    service = ChatService(agent, translator=translator)
     app.dependency_overrides[get_chat_service] = lambda: service
     return agent, models
 
