@@ -36,7 +36,8 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #20 | `fix/env-example-langfuse` | Before deployment: the root `.env.example` (the template `compose.yaml`'s `.env` is copied from) lists the Langfuse key names (empty values) and `LANGFUSE_BASE_URL`, plus a commented `TRANSLATION_MODEL`. Without them a server `.env` copied from the template would send no traces. No real keys: those go only in `.env`, which git ignores. | 148 passed (template only) | merged |
 | #21 | `docs/architecture` | Part D: `docs/architecture.md` with two Mermaid diagrams (services and where they run; one `/chat` turn with the Case 3 guards in red and the Case 7 layer in blue), linked from the README | 148 passed (docs only) | merged |
 | #22 | `docs/pre-deploy-checks` | Pre-deployment record: all three suites run after both cases (2.4), FieldSat checked on live data with Copernicus credentials (4.2), findings 5.22 (Actions never ran on the fork) and 5.23 (Langfuse names missing from the root `.env.example`, fixed in #20), deployed failure scenarios replanned | 148 / 45 / 55 passed (docs only) | merged |
-| | `ci/manual-eval-gate` | After 5.22: `.github/workflows/backend.yml` gets a `workflow_dispatch` trigger (a "Run workflow" button), and the eval gate also runs on a manual run and when the workflow file itself changes (before: only on changes under `backend/src` or `backend/evals`). Strengthens the gate; `gate.toml` and `baseline.json` unchanged. The app is not affected (`.github/` is outside every Docker build folder). This PR is the fork's first CI run | lint (CI command) passed, key scan clean, 148 passed locally; **first CI run: checks ✅, eval gate ✅ PASS, 20 items × 2 runs, 1.00** ([run](https://github.com/isuriapsara2020/agrivibes/actions/runs/48363465424), 3.3) | open |
+| #23 | `ci/manual-eval-gate` | After 5.22: `.github/workflows/backend.yml` gets a `workflow_dispatch` trigger (a "Run workflow" button), and the eval gate also runs on a manual run and when the workflow file itself changes (before: only on changes under `backend/src` or `backend/evals`). Strengthens the gate; `gate.toml` and `baseline.json` unchanged. The app is not affected (`.github/` is outside every Docker build folder). This PR is the fork's first CI run | lint (CI command) passed, key scan clean, 148 passed locally; **first CI run: checks ✅, eval gate ✅ PASS, 20 items × 2 runs, 1.00** ([run](https://github.com/isuriapsara2020/agrivibes/actions/runs/48363465424), 3.3) | merged |
+| | `docs/first-ci-run` | The first CI run's result (3.3): PR #23 checks ✅, eval gate PASS, 20 smoke items × 2 runs, score 1.00, every Case 3 and Case 7 item 1.00; the run on `main` after the merge also passed. Section 2.4 moved back into section 2. (The record was committed on `ci/manual-eval-gate` after #23 was merged, so it is brought to `main` in this PR.) | docs only | open |
 
 ---
 
@@ -197,6 +198,10 @@ The 15 new items show "new" in the baseline column because `evals/baseline.json`
 and holds only the 5 baseline items; the gate compares those and judges the new ones by the floor and the safety
 rule. The knowledge-tagged items (both cases' PDF and top-dressing items) are skipped in CI by `--no-pinecone`;
 their results with Pinecone are in 3.1 and 3.2.
+
+After PR #23 was merged, the push to `main` ran the same workflow on the merge commit `87b5013`
+([run 48367926499](https://github.com/isuriapsara2020/agrivibes/actions/runs/48367926499)): `checks` ✅ and `eval-gate` ✅,
+with the real-model evals running for 1 min 38 s (not skipped). So `main` itself passes the gate.
 
 ---
 
