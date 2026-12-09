@@ -51,7 +51,8 @@ The tests use fakes (model, vector store, reranker, FieldSat, translator), so th
 
 ## Extensions
 
-This fork adds two extension cases. Design, alternatives, trade-offs and known limitations:
+This fork adds two extension cases. Architecture diagrams (services, and one `/chat` turn with both cases):
+[docs/architecture.md](docs/architecture.md). Design, alternatives, trade-offs and known limitations:
 [docs/extension.md](docs/extension.md). Test and eval results, manual scenarios and findings:
 [docs/evaluation.md](docs/evaluation.md).
 
