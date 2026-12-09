@@ -11,9 +11,11 @@ Language = Literal["si", "en"]  # ISO 639-1 codes: si = Sinhala, en = English
 
 SINHALA = re.compile(r"[඀-෿]")
 # Count, not share: a farmer's mixed message is often mostly English words ("Minneriya field එකේ rain?" is only
-# 14% Sinhala letters) and is still meant in Sinhala. Two characters is the shortest Sinhala word ("නෑ", no).
-# Fewer than this (one stray character, or none) is "unsure", and the spec says to treat that as English.
-MIN_SINHALA_CHARACTERS = 2
+# 14% Sinhala letters) and is still meant in Sinhala. Any Sinhala character counts: with a threshold of 2, the
+# message "SL-PADDY-MINNERIYA rain ද?" went to the English agents untranslated and they answered in Tamil (finding
+# 5.18). So a message with no Sinhala letters at all ("ok", a field ID, Singlish) is "unsure", and the spec says to
+# treat that as English.
+MIN_SINHALA_CHARACTERS = 1
 
 
 def detect_language(text: str) -> Language:

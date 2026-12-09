@@ -52,6 +52,8 @@ def test_a_changed_citation_id_is_caught():
 def test_citations_may_be_grouped_differently():
     # One bracket with two IDs, or two brackets with one each: the same citations.
     assert missing_numbers("Text [doc-a-0, doc-b-1].", "පෙළ [doc-a-0] [doc-b-1].") == []
+    # Seen in the Case 7 evals: the agents separated citations with semicolons (5.19).
+    assert missing_numbers("Text [doc-a-0; doc-b-1].", "පෙළ [doc-a-0, doc-b-1].") == []
 
 
 def test_a_translator_that_changes_20_mm_gives_the_english_answer_with_a_note(client, vector_store):

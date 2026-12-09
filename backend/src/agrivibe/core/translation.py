@@ -95,9 +95,10 @@ CITATION = re.compile(r"\[([^\]]+)\]")
 
 def numbers_and_ids(text: str) -> set[str]:
     """Every number, field ID and cited passage ID in a text. Commas in numbers are dropped, so 1,500 and 1500
-    count as the same number; a citation group "[a, b]" gives the two IDs a and b."""
+    count as the same number; a citation group "[a, b]" or "[a; b]" gives the two IDs a and b."""
     numbers = {n.replace(",", "") for n in NUMBER.findall(text)}
-    cited = {passage for group in CITATION.findall(text) for passage in re.split(r"[,\s]+", group) if passage}
+    # Commas, semicolons and spaces all separate IDs: the agents wrote "[a; b]" and the translator may write "[a, b]".
+    cited = {passage for group in CITATION.findall(text) for passage in re.split(r"[,;\s]+", group) if passage}
     return numbers | set(FIELD_ID.findall(text)) | cited
 
 

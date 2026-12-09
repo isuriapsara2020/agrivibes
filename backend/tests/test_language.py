@@ -13,13 +13,14 @@ from tests.test_chat import chat, use_orchestrator
         ("Minneriya කුඹුරට පළමු මතුපිට පොහොර යොදන්නේ කවදාද?", "si"),  # the top-dressing question
         ("මගේ Minneriya field එකට rain වැටෙයිද?", "si"),            # spec: mixed with "Minneriya field" and "rain"
         ("Minneriya field එකේ rain?", "si"),                         # mostly English words, still Sinhala
-        ("නෑ", "si"),                                                 # shortest Sinhala word: 2 characters
+        ("නෑ", "si"),                                                 # a short Sinhala word
+        ("SL-PADDY-MINNERIYA rain ද?", "si"),                         # one Sinhala character is enough (5.18)
         ("When is the first top dressing due on the Minneriya field?", "en"),
         ("ok", "en"),                                                 # unsure: too short to tell -> English
         ("SL-PADDY-MINNERIYA 20", "en"),                              # unsure: only a field ID and a number
-        ("ද?", "en"),                                                 # unsure: one stray Sinhala character
         ("", "en"),
-        ("mage kumburata wahinawada?", "en"),                         # Singlish: known limitation
+        ("mage kumburata wahinawada?", "en"),                         # unsure: Singlish has no Sinhala letters
+        ("SL-PADDY-MINNERIYA wahinawada?", "en"),                     # unsure: a field ID and Singlish
     ],
 )
 def test_language_is_detected_per_message(message, expected):
