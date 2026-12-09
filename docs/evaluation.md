@@ -35,7 +35,8 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #19 | `docs/language-layer` | Case 7 step 6: `docs/extension.md` Case 7 part (problem, design, plug-in point, alternatives, trade-offs, known limitation) and two outdated Case 3 points (NIC lookarounds 5.14, dose check on the orchestrator 5.17); README "Extensions" section (both cases, new settings, glossary, attack PDF, evals on Windows); live checks L13-L16 through `/chat` with Langfuse traces and 15 screenshots; finding 5.21 | 148 passed (docs only) | merged |
 | #20 | `fix/env-example-langfuse` | Before deployment: the root `.env.example` (the template `compose.yaml`'s `.env` is copied from) lists the Langfuse key names (empty values) and `LANGFUSE_BASE_URL`, plus a commented `TRANSLATION_MODEL`. Without them a server `.env` copied from the template would send no traces. No real keys: those go only in `.env`, which git ignores. | 148 passed (template only) | merged |
 | #21 | `docs/architecture` | Part D: `docs/architecture.md` with two Mermaid diagrams (services and where they run; one `/chat` turn with the Case 3 guards in red and the Case 7 layer in blue), linked from the README | 148 passed (docs only) | merged |
-| | `docs/pre-deploy-checks` | Pre-deployment record: all three suites run after both cases (2.4), FieldSat checked on live data with Copernicus credentials (4.2), findings 5.22 (Actions never ran on the fork) and 5.23 (Langfuse names missing from the root `.env.example`, fixed in #20), deployed failure scenarios replanned | 148 / 45 / 55 passed (docs only) | open |
+| #22 | `docs/pre-deploy-checks` | Pre-deployment record: all three suites run after both cases (2.4), FieldSat checked on live data with Copernicus credentials (4.2), findings 5.22 (Actions never ran on the fork) and 5.23 (Langfuse names missing from the root `.env.example`, fixed in #20), deployed failure scenarios replanned | 148 / 45 / 55 passed (docs only) | merged |
+| | `ci/manual-eval-gate` | After 5.22: `.github/workflows/backend.yml` gets a `workflow_dispatch` trigger (a "Run workflow" button), and the eval gate also runs on a manual run and when the workflow file itself changes (before: only on changes under `backend/src` or `backend/evals`). Strengthens the gate; `gate.toml` and `baseline.json` unchanged. The app is not affected (`.github/` is outside every Docker build folder). This PR is the fork's first CI run | lint (CI command) passed, key scan clean, 148 passed locally; CI result in section 7 | open |
 
 ---
 
@@ -315,7 +316,7 @@ The first satellite call in the script failed with a validation error because th
 - [x] Eval smoke set and gate, locally (section 3)
 - [x] Case 3 golden items: 6 attacks + 4 look-alikes; smoke 1.00 gate PASS, both PDF items 1.00 with Pinecone (3.1)
 - [x] Case 3 step 6: the known uncaught attack (6.2) checked live, pinned by a test, written up in `docs/extension.md`
-- [ ] CI result for each PR (check the Actions tab)
+- [ ] First CI run (PR `ci/manual-eval-gate`): checks + eval gate result and a link to the run (5.22; earlier PRs had no CI run)
 - [x] Case 7 tests and golden items (sections 2.2b, 3, 3.2)
 - [x] Case 7 live checks with Langfuse traces on the local system: L13-L16, screenshots in section 4.1
 - [x] Pre-deployment: all three suites (2.4), FieldSat on live data (4.2), Actions enabled (5.22), `.env.example` (5.23)

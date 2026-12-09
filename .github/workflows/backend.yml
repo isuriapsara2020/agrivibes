@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]
+  # A "Run workflow" button on the Actions tab: runs the checks and the full eval gate on demand.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -49,8 +51,13 @@ jobs:
         working-directory: .
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+        # The gate also runs on a manual run and when this workflow changes: changing how the gate runs must prove it still runs.
         run: |
-          if git diff --name-only "$BASE" HEAD | grep -qE '^backend/(src|evals)/'; then
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "agent=true" >> "$GITHUB_OUTPUT"
+            echo "Manual run: eval gate runs on this commit." >> "$GITHUB_STEP_SUMMARY"
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(backend/(src|evals)/|\.github/workflows/backend\.yml$)'; then
             echo "agent=true" >> "$GITHUB_OUTPUT"
           else
             echo "agent=false" >> "$GITHUB_OUTPUT"
