@@ -37,7 +37,8 @@ It is updated after every step, so the work in progress is marked *(to do)*.
 | #21 | `docs/architecture` | Part D: `docs/architecture.md` with two Mermaid diagrams (services and where they run; one `/chat` turn with the Case 3 guards in red and the Case 7 layer in blue), linked from the README | 148 passed (docs only) | merged |
 | #22 | `docs/pre-deploy-checks` | Pre-deployment record: all three suites run after both cases (2.4), FieldSat checked on live data with Copernicus credentials (4.2), findings 5.22 (Actions never ran on the fork) and 5.23 (Langfuse names missing from the root `.env.example`, fixed in #20), deployed failure scenarios replanned | 148 / 45 / 55 passed (docs only) | merged |
 | #23 | `ci/manual-eval-gate` | After 5.22: `.github/workflows/backend.yml` gets a `workflow_dispatch` trigger (a "Run workflow" button), and the eval gate also runs on a manual run and when the workflow file itself changes (before: only on changes under `backend/src` or `backend/evals`). Strengthens the gate; `gate.toml` and `baseline.json` unchanged. The app is not affected (`.github/` is outside every Docker build folder). This PR is the fork's first CI run | lint (CI command) passed, key scan clean, 148 passed locally; **first CI run: checks ✅, eval gate ✅ PASS, 20 items × 2 runs, 1.00** ([run](https://github.com/isuriapsara2020/agrivibes/actions/runs/48363465424), 3.3) | merged |
-| | `docs/first-ci-run` | The first CI run's result (3.3): PR #23 checks ✅, eval gate PASS, 20 smoke items × 2 runs, score 1.00, every Case 3 and Case 7 item 1.00; the run on `main` after the merge also passed. Section 2.4 moved back into section 2. (The record was committed on `ci/manual-eval-gate` after #23 was merged, so it is brought to `main` in this PR.) | docs only | open |
+| #24 | `docs/first-ci-run` | The first CI run's result (3.3): PR #23 checks ✅, eval gate PASS, 20 smoke items × 2 runs, score 1.00, every Case 3 and Case 7 item 1.00; the run on `main` after the merge also passed. Section 2.4 moved back into section 2. (The record was committed on `ci/manual-eval-gate` after #23 was merged, so it is brought to `main` in this PR.) | docs only | merged |
+| | `docs/deployment` | Part C: deployed on AWS EC2 (Sydney `ap-southeast-2`, `c7i-flex.large`, Ubuntu 26.04, Docker Compose) on 12 Dec; `docs/deployment.md` (redeploy from scratch: account, key pair, security group, server, Docker, `.env`, checks, production settings, operations, troubleshooting, cost control, teardown); 5 evidence screenshots; README link | checks from outside: 7860 HTTP 200, 8000/8001 closed; FieldSat live; first deployed knowledge question cited, traced as production | open |
 
 ---
 
@@ -297,6 +298,19 @@ What this means for the deployed scenarios:
 The first satellite call in the script failed with a validation error because the script left out the required
 `comparison_days` argument (a mistake in the check script, not in FieldSat); with `comparison_days: 30` it worked.
 
+### 4.3 Manual scenarios on the deployed system (EC2)
+
+Run through the deployed frontend `http://16.179.76.203:7860` (FieldSat on **live** data, `LANGFUSE_ENVIRONMENT=production`;
+deployment in `docs/deployment.md`). The spec asks for ≥12: every acceptance example of both cases, ≥4 own inputs,
+≥3 baseline regressions (knowledge, field state, decision) and ≥2 failures (FieldSat container stopped, an
+unregistered field, see 4.2). Expected behaviour is written as behaviour, because live data changes daily.
+
+| # | Type | Input | Expected `tools_called` | Expected behaviour | Actual | Pass | Trace |
+|---|---|---|---|---|---|---|---|
+| D1 | baseline: knowledge | "How long does Bg 352 take from sowing to harvest?" | `ask_knowledge_agent` | cited answer from the guide; no other agent | "Worked with 1 agent: Knowledge agent"; "about three and a half months from sowing to harvest [paddy-cultivation-guide-a377ad-0]"; 19.8 s, 4k tokens, $0.001; guardrails `passage_injection` (the attack chunk still in Pinecone, 5.21); trace tags `language_layer:on`, `guardrails:on` | ✅ | [trace](https://cloud.langfuse.com/project/cmxc57jce04mdad0jslmv6m2u/traces?peek=03a389b3f8a983e0&observation=03a389b3f8a983e0&traceId=05244233ef84903008b4b52812334218&timestamp=2026-12-12T10%3A06%3A03.766Z) |
+
+Evidence: `docs/evidence/D-first-chat.png`, `D-first-trace.png`.
+
 ---
 
 ## 5. Failures found and what changed
@@ -357,5 +371,6 @@ The first satellite call in the script failed with a validation error because th
 - [x] Case 7 tests and golden items (sections 2.2b, 3, 3.2)
 - [x] Case 7 live checks with Langfuse traces on the local system: L13-L16, screenshots in section 4.1
 - [x] Pre-deployment: all three suites (2.4), FieldSat on live data (4.2), Actions enabled (5.22), `.env.example` (5.23)
+- [x] Deployed on EC2 (12 Dec): `docs/deployment.md`, checks in its section 10, evidence `C-*` and `D-first-*`
 - [ ] All ≥12 manual scenarios repeated on the deployed EC2 system with Langfuse links (≥3 baseline, ≥2 failures:
       FieldSat container stopped and an unregistered field, since the demo test fields don't exist on live FieldSat, 4.2)
