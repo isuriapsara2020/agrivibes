@@ -200,13 +200,13 @@ docker compose restart backend          # restart one service (forgets conversat
 git pull && docker compose up -d --build   # deploy the latest main after a merge
 ```
 
-**When a service goes down** (also the two deployed failure scenarios):
+**When a service goes down** (also the two deployed failure scenarios, D15 and D16 in `docs/evaluation.md` 4.3):
 
 | Down | What the farmer sees |
 |---|---|
-| FieldSat (`docker compose stop fieldsat`) | the backend keeps running; field questions say weather/satellite data is unavailable, the finding's data is empty; knowledge questions still work. `docker compose start fieldsat` brings it back |
+| FieldSat (`docker compose stop fieldsat`, run inside `~/agrivibes`, otherwise "no configuration file provided") | the backend keeps running; the Farm Context and Weather agents report "This agent failed and returned nothing (Client failed to connect: … name resolution)", because the stopped container's name no longer resolves on the Docker network; the panel shows "No data", findings are empty and the answer says the data is unavailable, with no numbers (D16). Knowledge questions still work. `docker compose start fieldsat` brings it back; the backend opens a new FieldSat session on every tool call, so it needs no restart |
 | Backend | the frontend stays up and says "AgriVibe's advisory service is not reachable right now." (`frontend/api/client.py`) |
-| An unregistered field | FieldSat returns `FIELD_NOT_REGISTERED: Field "..." is not registered (404)`; the agents say so and never invent data |
+| An unregistered field | in D15 the orchestrator checked `list_fields` first, said "I cannot find field SL-PADDY-GALLE", listed the 4 real fields and asked which one, so no specialist ran. If a specialist is ever called with such a field, FieldSat returns `FIELD_NOT_REGISTERED: Field "..." is not registered (404)` and the agents say so without inventing data |
 
 *Not needed here* (the documents were already in Pinecone): to load documents into a new index, the backend is not
 public, so call it from the server on its Docker network address:
