@@ -221,6 +221,7 @@ curl -X POST "http://$BACKEND_IP:8000/documents" -F "file=@backend/samples/paddy
 | Symptom | Cause | Fix |
 |---|---|---|
 | `ssh`: connection timed out | your IP changed | security group → SSH rule → **My IP** |
+| Every chat: "No answer this time … (HTTP 500)"; trace: `403 model_not_found … does not have access to model` | the OpenAI project no longer allows that model (happened on 16 Dec, `evaluation.md` 5.26) | list the allowed models with the key (`GET /v1/models`), set `CHAT_MODEL` and `TRANSLATION_MODEL` in the server `.env` (e.g. `openai:gpt-6-luna`), then `docker compose up -d --force-recreate --no-deps backend` |
 | `ssh`: UNPROTECTED PRIVATE KEY FILE | key readable by others | the two `icacls` commands (section 2) |
 | `permission denied ... docker.sock` | group change not applied | `exit` and log in again |
 | build killed / very slow | not enough memory | a 4 GB+ instance type (section 4) |

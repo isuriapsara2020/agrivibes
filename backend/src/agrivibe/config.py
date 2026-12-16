@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr
     pinecone_api_key: SecretStr
 
-    chat_model: str = "openai:gpt-5.6-luna"
+    chat_model: str = "openai:gpt-6-luna"
     embedding_model: str = "text-embedding-3-small"
     embedding_dimension: int = 1536
 
@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     # Case 7 (Language Layer): Sinhala questions are translated to English for the agents and the answer back.
     # LANGUAGE_LAYER=false switches it off (the before/after demo). The glossary is src/agrivibe/glossary_si.json.
     language_layer: bool = True
-    translation_model: str = "openai:gpt-5.6-luna"
+    translation_model: str = "openai:gpt-6-luna"
 
     # Lesson 3: the LLM-as-judge used by evals/ and post-deployment evaluation. Pin it; change it on purpose.
-    judge_model: str = "openai:gpt-5.6-luna"
+    judge_model: str = "openai:gpt-6-luna"

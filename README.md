@@ -91,7 +91,7 @@ This fork adds two extension cases. Architecture diagrams (services, and one `/c
 | Variable | Default | What it does |
 |---|---|---|
 | `LANGUAGE_LAYER` | `true` | `false` turns the Sinhala layer off (Sinhala goes to the agents as typed) |
-| `TRANSLATION_MODEL` | `openai:gpt-5.6-luna` | model used for both translations |
+| `TRANSLATION_MODEL` | `openai:gpt-6-luna` | model used for both translations |
 | `MODERATION` | `true` | `false` skips OpenAI's moderation call (for a key that gets HTTP 403) |
 | `MAX_DOSE_KG_PER_HA` | `150` | answers recommending more than this are withheld |
 
