@@ -57,6 +57,9 @@ This fork adds two extension cases. Architecture diagrams (services, and one `/c
 [docs/extension.md](docs/extension.md). Test and eval results, manual scenarios and findings:
 [docs/evaluation.md](docs/evaluation.md).
 
+Deployed system: `http://16.179.76.203:7860` (AWS EC2). Demo video (5-8 minutes, on the deployed system):
+[Google Drive folder](https://drive.google.com/drive/folders/1U7OlO6IC8aPxOfgboFLYprfpVDRvUUeq?usp=drive_link).
+
 ### Case 3: Safety Net
 
 - **Override check:** messages that try to override the instructions or print the system prompt get a polite
